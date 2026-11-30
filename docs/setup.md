@@ -21,6 +21,7 @@ GitHub の Issue・PR で仕事を回しているチームなら、自分のリ�
 - **司令塔と部門のセッションを並べて開ける端末アプリ。** 4 部門なら 5 つのセッションです。[MulmoTerminal](https://github.com/receptron/mulmoterminal) を勧めます。cmux などほかの端末アプリでも、Issue・PR の表示は動きます
 - 「いま作業中」「許可待ち」などのセッションの状態と、王様の呼びかけは、MulmoTerminal のときだけ出ます。そのためには、設定に書いたフォルダとまったく同じフォルダで、各セッションを起動します（[settings.md の 6 章](settings.md#6-mulmoterminal-との関係)）
 - Codex などほかのエージェントでも、Issue・PR の表示は動きます。`/guild-setup` とセッションの状態の表示は、Claude Code 向けに作っています
+- 動かして確かめているのは macOS です。Windows は、利用者の報告をもらったら直します（[3 章の「Windows で試すとき」](#windows-で試すとき)）
 
 司令塔と部門の AI を GitHub でどう回すかは [orchestration.md](orchestration.md) にあります。これから始めるなら、先にそちらを読んでください。
 
@@ -228,6 +229,20 @@ MulmoTerminal のセッションのフォルダが、設定と文字列で完全
 - `sessions unavailable: ...` なら、MulmoTerminal のファイルを読めていません（`missing` はファイルが無い）。MulmoTerminal を一度起動すると作られます
 
 すぐ終わった作業は、5 秒ごとの読み取りの間に終わって映らないことがあります。
+
+### Windows で試すとき
+
+動かして確かめているのは macOS です。Windows では、利用者の報告（Issue #331。Windows PowerShell 5.1）で、次の読み替えをすれば、お試しの作成から自分のリポジトリへの切り替えまで動いたことが分かっています。こちらの実機では確かめていません。
+
+- **`<` で入力を渡すコマンドは `cmd /c` で包みます。** PowerShell では `<` が使えません。`npm run settings:write -- --dry-run < input.json` は、次のようにします
+
+  ```powershell
+  cmd /c "npm run --silent settings:write -- --dry-run --json < input.json"
+  ```
+
+  `Get-Content input.json | npm run ...` のようにパイプで渡すと、文字コードや BOM のせいで JSON の読み取りに失敗することがあります
+- **手順書とスキルのコマンドは読み替えます。** `docs/trial.md` と `.claude/skills/` の手順は、Claude Code と macOS・Linux のコマンド（`ls -d`・`lsof`・`test` など）で書いています。Windows や、ほかのエージェントでは、同じことをするコマンドに読み替えてください
+- うまく動かないところを見つけたら、Issue で知らせてください
 
 ### ポートを変えたい
 
