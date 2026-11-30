@@ -175,6 +175,15 @@ describe('trialFiles details', () => {
     expect(contentOf(filesFor(2), '.gitignore')).toBe('.claude/worktrees/\n');
   });
 
+  // Issue #331: Git on Windows (core.autocrlf=true) checks the document out with CRLF.
+  it.each([2, 4, 6])('makes the same files from a CRLF document (%i)', (count) => {
+    const crlf = DOC.replaceAll('\n', '\r\n');
+    expect(crlf).toContain('````markdown\r\n');
+    const files = trialFiles(crlf, count);
+    expect(files).toEqual(filesFor(count));
+    for (const file of files ?? []) expect(file.content).not.toContain('\r');
+  });
+
   it.each([
     ['no templates', 'no blocks here'],
     ['only one template', '````markdown\n# CLAUDE.md\n````\n'],
@@ -236,6 +245,16 @@ describe('runTrialScaffold', () => {
       });
     },
   );
+
+  it('writes LF files from a CRLF document', () => {
+    const lf = fakeDeps('missing');
+    const crlf = fakeDeps('missing', DOC.replaceAll('\n', '\r\n'));
+    expect(runTrialScaffold(['--dir', '/t/c', '--departments', '4'], crlf.deps)).toBe(0);
+    expect(runTrialScaffold(['--dir', '/t/c', '--departments', '4'], lf.deps)).toBe(0);
+    expect([...crlf.written]).toEqual([...lf.written]);
+    expect([...crlf.written.values()].join('')).not.toContain('\r');
+    expect(crlf.err).toEqual([]);
+  });
 
   it('stops without writing when the folder is in use', () => {
     const { deps, written, out, err } = fakeDeps('used');
