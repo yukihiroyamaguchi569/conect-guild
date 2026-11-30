@@ -118,7 +118,8 @@ async function folderFacts(t: Target, deps: CheckDeps): Promise<FolderFacts> {
   if (entry !== 'dir') return { entry, claudeMd: 'missing', marks: 0, notes: 0, origin: null };
   const path = join(t.folder, 'CLAUDE.md');
   const claudeMd = deps.entry(path);
-  const lines = claudeMd === 'file' ? deps.readText(path).split('\n') : [];
+  // CRLF too: Git on Windows may check the file out with it (Issue #331).
+  const lines = claudeMd === 'file' ? deps.readText(path).split(/\r?\n/) : [];
   return {
     entry,
     claudeMd,
