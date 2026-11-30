@@ -130,9 +130,13 @@ export interface Templates {
   readonly department: string;
 }
 
-/** The two ````markdown blocks of docs/orchestration.md: chapter 4 and chapter 5. */
+/**
+ * The two ````markdown blocks of docs/orchestration.md: chapter 4 and chapter 5. Git on Windows
+ * may check the document out with CRLF (Issue #331), so line ends are made LF first.
+ */
 function extractTemplates(doc: string): Templates | null {
-  const blocks = [...doc.matchAll(/^````markdown\n([\s\S]*?)\n````$/gm)].map((m) => m[1] ?? '');
+  const lf = doc.replaceAll('\r\n', '\n');
+  const blocks = [...lf.matchAll(/^````markdown\n([\s\S]*?)\n````$/gm)].map((m) => m[1] ?? '');
   const [commander, department] = blocks;
   if (commander === undefined || department === undefined) return null;
   return { commander, department };
