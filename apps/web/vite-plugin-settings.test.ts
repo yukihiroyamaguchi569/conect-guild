@@ -11,6 +11,7 @@ import {
   E2E_DEPARTMENTS_MODE,
   E2E_SETTINGS_FILES,
   readsLocalSettings,
+  redirectedId,
   settingsPlugin,
   settingsRedirect,
   type SettingsFiles,
@@ -86,6 +87,64 @@ describe('settingsRedirect', () => {
     expect(() => settingsRedirect('serve', 'development', files(undefined, true))).toThrow(
       /guild\.settings\.local\.ts は読まなくなりました/,
     );
+  });
+});
+
+/**
+ * Windows (Issue #331): the real path comes with `\`, as realpathSync gives it there, while Vite
+ * resolves ids with `/`. node:path joins with `/` here, so the fake answers both spellings.
+ */
+function windowsFiles(local: string | undefined): SettingsFiles {
+  const slashed = (path: string): string => path.replaceAll('\\', '/');
+  const text = new Map([['C:/repo/guild.settings.json', VALID]]);
+  if (local !== undefined) text.set('C:/repo/guild.settings.local.json', local);
+  return {
+    root: 'C:\\repo',
+    exists: (path) => text.has(slashed(path)),
+    readText: (path) => text.get(slashed(path)) ?? '',
+    realpath: (path) => path.replaceAll('/', '\\'),
+  };
+}
+
+describe('redirectedId', () => {
+  const redirect = { from: '/repo/guild.settings.json', to: '/link/guild.settings.local.json' };
+
+  it('is the local file for the id of guild.settings.json', () => {
+    expect(redirectedId(redirect, '/repo/guild.settings.json')).toBe(redirect.to);
+  });
+
+  it('is null for any other id, or none', () => {
+    expect(redirectedId(redirect, '/repo/nested/guild.settings.json')).toBeNull();
+    expect(redirectedId(redirect, '/link/guild.settings.json')).toBeNull();
+    expect(redirectedId(redirect, undefined)).toBeNull();
+  });
+
+  it('is the local file on Windows, where the real path has \\ and the id has / (Issue #331)', () => {
+    const windows = settingsRedirect('serve', 'development', windowsFiles(VALID));
+    expect(windows?.from).toBe('C:\\repo\\guild.settings.json');
+    if (windows === null) throw new Error('no redirect');
+    expect(redirectedId(windows, 'C:/repo/guild.settings.json')).toBe(windows.to);
+    expect(redirectedId(windows, 'C:\\repo\\guild.settings.json')).toBe(windows.to);
+  });
+
+  it('keeps \\ as a character of a file name on macOS and Linux', () => {
+    const posix = { from: '/a\\b/guild.settings.json', to: '/a\\b/guild.settings.local.json' };
+    expect(redirectedId(posix, '/a\\b/guild.settings.json')).toBe(posix.to);
+    expect(redirectedId(posix, '/a/b/guild.settings.json')).toBeNull();
+    expect(redirectedId(redirect, '/repo\\guild.settings.json')).toBeNull();
+  });
+
+  it('is the local file for a Windows share, whose real path starts with \\\\', () => {
+    const share = { from: '\\\\host\\share\\guild.settings.json', to: 'local' };
+    expect(redirectedId(share, '//host/share/guild.settings.json')).toBe('local');
+    expect(redirectedId(share, '//host/other/guild.settings.json')).toBeNull();
+  });
+
+  it('leaves other files alone on Windows as well', () => {
+    const windows = settingsRedirect('serve', 'development', windowsFiles(VALID));
+    if (windows === null) throw new Error('no redirect');
+    expect(redirectedId(windows, 'C:/repo/nested/guild.settings.json')).toBeNull();
+    expect(redirectedId(windows, 'D:/repo/guild.settings.json')).toBeNull();
   });
 });
 

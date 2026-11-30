@@ -93,6 +93,28 @@ export function settingsRedirect(
   return { from: files.realpath(defaultSettingsFile(files.root).path), to: file.path };
 }
 
+/**
+ * A Windows path with `/` only: realpathSync gives `\` there, while Vite's ids have `/`. An
+ * absolute path of macOS or Linux starts with `/` and stays as it is, as `\` is a character of a
+ * file name there.
+ */
+function withSlashes(path: string): string {
+  return path.startsWith('/') ? path : path.replaceAll('\\', '/');
+}
+
+/**
+ * Where an import that resolved to `resolvedId` goes instead, or null to leave it alone. The two
+ * are compared with `/` only, or nothing matches on Windows (Issue #331). The answer keeps its
+ * own separators: Vite normalizes the ids its plugins return.
+ */
+export function redirectedId(
+  redirect: SettingsRedirect,
+  resolvedId: string | undefined,
+): string | null {
+  if (resolvedId === undefined) return null;
+  return withSlashes(resolvedId) === withSlashes(redirect.from) ? redirect.to : null;
+}
+
 const NODE_FILES: SettingsFiles = {
   root: SETTINGS_ROOT,
   exists: existsSync,
@@ -128,7 +150,7 @@ export function settingsPlugin(
     async resolveId(source, importer, options) {
       if (redirect === null || !source.endsWith(DEFAULT_SETTINGS_FILE)) return null;
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
-      return resolved?.id === redirect.from ? redirect.to : resolved;
+      return redirectedId(redirect, resolved?.id) ?? resolved;
     },
   };
 }
