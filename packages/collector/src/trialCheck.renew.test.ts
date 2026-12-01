@@ -27,6 +27,17 @@ describe('trial:check renew', () => {
     });
   });
 
+  // Issue #331: Git on Windows (core.autocrlf=true) may leave the 司令塔's CLAUDE.md with CRLF.
+  it('gives the same for a CLAUDE.md with CRLF line ends', async () => {
+    const world = trialWorld();
+    world.files.set(CLAUDE_MD, COMMANDER_MD.replaceAll('\n', '\r\n'));
+    expect(await checkIn(world, renew)).toEqual({
+      code: 0,
+      result: { ok: true, repo: REPO, folder: FOLDER, id: TRIAL_ID },
+      errors: '',
+    });
+  });
+
   it.each<[string, (w: World) => void]>([
     ['settings-not-trial', (w) => w.files.set(SETTINGS, settingsJson('tester/real', '~/real'))],
     ['settings-not-trial', (w) => w.files.delete(SETTINGS)],
