@@ -29,6 +29,7 @@
     "trial:scaffold": "node packages/collector/src/trialScaffoldMain.ts",
     "trial:open-cells": "node packages/collector/src/trialOpenCellsMain.ts",
     "trial:check": "node packages/collector/src/trialCheckMain.ts",
+    "autostart": "node packages/collector/src/autostartMain.ts",
     "dev:all": "concurrently --kill-others --names collect,web --prefix-colors auto \"npm run collect\" \"npm run dev\""
   },
   "devDependencies": {
