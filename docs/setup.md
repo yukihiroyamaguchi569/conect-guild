@@ -120,6 +120,55 @@ npm run dev:all   # collector と開発サーバーを一緒に起動する。Ct
 - 「デモ表示中」の帯が消え、掲示板に自分のリポジトリの Issue が並ぶこと。最初の収集が終われば、再読み込みしなくても 5 秒ほどで切り替わります
 - 巻物が部門の机に配られていること。ラベルの無い Issue は受付に置かれます
 
+### 2-5. Mac にログインしたら自動で動かす（任意・macOS だけ）
+
+`npm run dev:all` を端末や Claude Code のセッションの中で動かすと、そのセッションを閉じたときに止まり、掲示板が古くなります。macOS の launchd（LaunchAgent）に任せると、ログインしたときに動き出し、止まっても起き直します。
+
+**入れる**
+
+conect-guild の直下（ふだん使うチェックアウト。worktree ではなく）で実行します。
+
+```bash
+npm run autostart -- install
+```
+
+- `~/Library/LaunchAgents/llc.conect.guild.dev-all.plist` を書き、launchd に入れます。ログインし直さなくても、すぐ動き出します
+- もう入っていれば、書き直して入れ直します。node を入れ直したときや、conect-guild の置き場所を変えたときも、これをもう一度実行します
+- 動かすのは、入れたときの端末の PATH で見つかった `npm`（Homebrew なら `/opt/homebrew/bin/npm`）の `npm run dev:all` です。作業ディレクトリは、このコマンドを実行した conect-guild の直下です。launchd の PATH には node も `gh` も無いので、npm のフォルダと `/opt/homebrew/bin` を足しています
+
+**自動起動を入れたら、手で `npm run dev:all` を動かさないでください。** 画面のポート（5273）と collector が二重になります。先に手で動かしていると、自動起動の側が起動に失敗して 30 秒ごとに起き直し続けます。手で動かしているものを止めてから入れます。この文書のほかの節に「`npm run dev:all` を起動し直す」とあるときは、代わりに `npm run autostart -- install` を実行します。入れ直すときに、動いているものを止めて起動し直します。
+
+**状態を見る**
+
+```bash
+npm run autostart -- status
+```
+
+`state = running` と `pid = …` が出れば動いています。`runs` は起動した回数、`last exit code` は前に止まったときの終了コードです。入っていなければ「自動起動は入っていません」と出ます。
+
+**ログ**
+
+- `~/Library/Logs/conect-guild/dev-all.log` — `npm run dev:all` の出力（行頭の `[collect]` と `[web]` は 2-3 と同じ）
+- `~/Library/Logs/conect-guild/dev-all.err.log` — エラー出力
+
+ログは自動では消えません。大きくなったら、外してから消すか、空にします。
+
+**外す**
+
+```bash
+npm run autostart -- uninstall
+```
+
+launchd から外し、plist を消します。動いていた collector と画面も止まります。ログのフォルダは残します。
+
+**止まったときの動き**
+
+- `dev:all` は `concurrently --kill-others` で動いているので、collector か画面のどちらかが止まると、もう片方も止められ、`npm run dev:all` 全体が終わります
+- launchd は全体が終わったのを見て、`npm run dev:all` を起き直します（`KeepAlive`）。片方だけが動き続けることはありません
+- 起動の間は 30 秒以上あけます（`ThrottleInterval`）。長く動いたあとに止まったときはすぐに、起動してすぐ止まったときは前の起動から 30 秒たってから起き直します
+- 設定の検証で止まるときなど、起動してすぐ止まり続けるときは、30 秒ごとに起き直してログに同じ失敗を書き続けます。`status` の `runs` が増え続けていたら、ログを見て原因を直します
+- 外したとき（`uninstall`）や、入れ直したとき（`install`）は、launchd が collector と画面もまとめて止めます
+
 これで準備は終わりです。
 
 ## 3. 困ったとき
